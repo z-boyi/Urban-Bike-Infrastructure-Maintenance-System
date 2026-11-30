@@ -17,6 +17,9 @@ else
 fi
 
 
+# Use Thick mode with the Instant Client found above (see appService.js)
+export ORACLE_CLIENT_LIB=system
+
 # Configure the shared Node library on the undergrad server.
 export NODE_PATH=/cs/local/generic/lib/cs304/node_modules
 

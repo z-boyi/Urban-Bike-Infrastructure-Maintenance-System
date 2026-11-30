@@ -1,275 +1,186 @@
-# 🚲 Urban Bike Infrastructure Maintenance System
+# Urban Bike Infrastructure Maintenance System
 
-> **Operational analytics system for bike fleet maintenance**, built as a team project for UBC CPSC 304 (Relational Databases).  
-> End-to-end data engineering: normalized relational database, complex SQL analytics, KPI metrics, REST API architecture.
+A web app for managing a city bike-share fleet: bikes, stations, reported issues and the maintenance tasks assigned to technicians. Built by Group 80 for **UBC CPSC 304 (Relational Databases), 2025W Term 2**.
 
----
-
-## ⚡ Quick Impact
-
-| What | Details |
-|------|---------|
-| **Database** | 20-table 3NF normalized schema with referential integrity |
-| **Analytics** | 7 complex SQL queries (joins, aggregations, relational division) |
-| **APIs** | 20+ REST endpoints for CRUD & analytics operations |
-| **KPIs** | 4 on-demand KPI metrics (availability %, MTTR, completion rate, health score) |
-| **Tech Stack** | Oracle, Node.js/Express, SQL, REST API |
-| **Code** | ~950 lines of query logic + ~390 lines of API routes |
+**Stack:** Oracle Database · Node.js + Express · `node-oracledb` · vanilla HTML/CSS/JavaScript
 
 ---
 
-## 👥 Team
-- **Boyi Zhang** — Database Design, Analytics Queries, Backend API
-- **Runtan Zhang** — Schema Optimization, Query Performance
-- **Xinghao Huang** — Data Modeling, Frontend Integration
+## Team
 
-## 📊 The System: Fleet Operations Analytics
-
-**Real-world problem:** How do you track bikes, maintenance, technicians, and costs across a city-wide network?
-
-**Our solution:** A normalized relational database + analytics layer that computes operational KPIs on demand.
-
-### Core Features
-
-**Transactional Operations** (OLTP)
-- Track bikes, components and stations (schema designed for city-scale fleets; demo dataset seeded with sample records)
-- Report and classify issues (condition-based routing)
-- Assign maintenance tasks to technicians
-- Monitor repair progress and completion
-
-**Analytical Queries** (OLAP)
-- Fleet availability % by station → Operations decisions
-- Technician MTTR (Mean Time to Repair) → Productivity benchmarking
-- Maintenance completion rate by priority → SLA compliance
-- Fleet health scoring → Predictive maintenance signals
-
-## 🗄️ Database Architecture: Why It Matters
-
-### Schema Design (20 Tables, 3NF Normalized)
-
-The database is optimized for **both** fast operational writes and complex analytical queries:
-
-```
-FLEET MANAGEMENT          OPERATIONS           WORKFORCE            REPORTING
-├── Bike                  ├── IssueRecord      ├── Staff             ├── CustomerAccount
-├── RegularBike           ├── IssueRule        ├── Technician        ├── CustomerContact
-├── EBike                 ├── Maintenance      ├── Inspector          └── Report
-├── BikeStation           ├── MaintenanceTask  └── Manager
-├── StationInfo           ├── Component
-└── StationAddress        └── Need
-```
-
-**Why 3NF Matters:**
-- ✅ No data duplication → single source of truth
-- ✅ Update anomalies prevented → maintain consistency
-- ✅ Referential integrity enforced → data quality guaranteed
-- ✅ Scales for analytics → complex joins work efficiently
-
-**Key Design Patterns:**
-- Polymorphic type hierarchy (Bike → RegularBike/EBike)
-- Constraint-based business rules (status validation, date ranges)
-- Cascading deletes (maintain referential integrity automatically)
-- Foreign keys across 20 tables (prevent orphaned records)
-
-## 📈 7 Analytical SQL Queries
-
-### What You're Actually Querying
-
-| # | Query | SQL Technique | Business Use | Impact |
-|---|-------|---------------|--------------|--------|
-| 1 | Fleet Availability % | CASE/SUM, GROUP BY | Which stations are under-supplied? | Optimize bike rebalancing |
-| 2 | Fleet Health Score | LEFT JOIN, AVG aggregation | Which bikes fail most often? | Predict maintenance needs |
-| 3 | Technician MTTR | Date arithmetic, AVG, ranking | Who's most efficient? | Benchmark staff performance |
-| 4 | Completion Rate by Priority | Conditional aggregation, ratio | Are we meeting SLAs? | Track operational throughput |
-| 5 | Bikes with Issues | GROUP BY, HAVING COUNT | Which bikes to quarantine? | Prevent customer issues |
-| 6 | Above-Average Workload | Nested aggregation subquery | Who's overloaded? | Resource planning decisions |
-| 7 | Cross-Trained Staff | Relational division (NOT EXISTS + MINUS) | Who can do all tasks? | Capability assessment |
-
-**Why This Matters:**
-- Demonstrates SQL progression: beginner → advanced
-- Shows ability to translate business problems into queries
-- Handles real-world data issues: null handling, efficient aggregation
-- Real metrics that drive decisions (not just data for data's sake)
+| Member | Main areas |
+|---|---|
+| **Boyi Zhang** | Bike and station module (queries, API routes, UI), schema constraints, local / Docker setup |
+| **Xinghao Huang** | Maintenance task and technician module, schema fixes, merging and page layout |
+| **Runtan Zhang** | Initial table definitions, issue module (insert, delete, projection, HAVING) |
 
 ---
 
-## 🔌 REST API: Data Exposure Layer
+## Features
 
-### 20+ Endpoints Across 3 Categories
+The UI has three views, switched from the top of the page.
 
-**Operations (CRUD)**
-```
-/bike/fetch, /bike/search, /bike/insert, /bike/update-status, /bike/delete
-/issue/fetch, /issue/bike-many-issues, /issue/insert, /issue/delete
-/maintenance-task/fetch, /maintenance-task/insert, /maintenance-task/update
-/technician/tasks, /technician/above-average-workload
-```
+**Bikes and stations**
+- Add, list and delete stations (deleting a station that still has bikes is refused)
+- Add, list and delete bikes (deleting a bike also removes its issue records and component links)
+- Update a bike's status
+- Search bikes by any combination of status, brand and postal code
+- Count bikes per station
 
-**Analytics (Query/Reporting)**
-```
-/analytics/fleet-availability         → JSON with availability % per station
-/analytics/fleet-health              → JSON with health score per bike
-/analytics/technician-resolution-time → JSON with MTTR per technician
-/analytics/maintenance-completion-rate → JSON with completion % by priority
-```
+**Issues**
+- Report an issue for a bike (creates a matching `IssueRule` with result `Pending` if it is new; both inserts run in one transaction)
+- List and delete issue records
+- Choose which issue columns to display (projection)
+- List bikes with their number of issue records
 
-**API Characteristics:**
-- ✅ Parameterized query bindings (SQL injection protection)
-- ✅ Connection pooling (handles concurrent requests)
-- ✅ Structured JSON with column metadata (BI-ready format)
-- ✅ Error handling (descriptive messages for constraint violations)
+**Maintenance**
+- Create, list and delete maintenance tasks
+- Reassign a task to another technician, or mark it complete (records end time and duration)
+- List a technician's tasks
+- Technicians whose task count is above the average
+- Technicians assigned to every task (relational division)
 
 ---
 
-## 🛠️ Technology Stack
+## Database
 
-**Database:** Oracle RDBMS  
-**Backend:** Node.js + Express  
-**Query Layer:** ~950 lines of SQL logic  
-**API Routes:** ~390 lines of endpoint definitions  
-**Patterns:** Async/await, connection pooling, middleware
+`Application/scripts/sql/db.sql` drops and recreates **20 tables** and loads **116 sample rows** (at least 5 per table). It can be run repeatedly.
 
-## Local Development Setup
+| Area | Tables |
+|---|---|
+| Bikes and stations | `Bike`, `RegularBike`, `EBike`, `BikeStation`, `StationInfo`, `StationAddress`, `Component`, `ConsistOf` |
+| Issues | `IssueRecord`, `IssueRule`, `Report` |
+| Maintenance | `Maintenance`, `MaintenanceTask`, `Need` |
+| Staff | `Staff`, `Technician`, `Inspector`, `Manager` |
+| Customers | `CustomerAccount`, `CustomerContact` |
 
-### Prerequisites
+Design notes:
+- **ISA hierarchies** as one table per subclass: `RegularBike` / `EBike` under `Bike`, and `Technician` / `Inspector` / `Manager` under `Staff`. Subclass keys are foreign keys with `ON DELETE CASCADE`.
+- **Normalization:** `(ConditionScore, Description) → Result` is split out of `IssueRecord` into `IssueRule`; customer contact details are split from accounts by email.
+- **Constraints:** `CHECK` on battery level (0–100), condition score (0–10), stock and price (≥ 0), and `CHECK (ManagerID IS NULL OR ManagerID <> StaffID)` so no one manages themselves.
+- **Weak entity:** `MaintenanceTask` has key `(TaskID, MaintenanceID)` and is deleted with its `Maintenance`.
 
-* Node.js 20+
-* Docker Desktop
-* Oracle Database Free Docker Container
+### Required queries and where they live
 
-### Start Oracle Database
+| Query type | Feature | Endpoint |
+|---|---|---|
+| Insert | Add bike / station / issue / task | `POST /bike/insert`, `/station/insert`, `/issue/insert`, `/maintenance-task/insert` |
+| Update | Bike status; reassign or complete a task | `POST /bike/update-status`, `/maintenance-task/update` |
+| Delete | Bike, station, issue, task | `POST /bike/delete`, `/station/delete`, `/issue/delete`, `/maintenance-task/delete` |
+| Selection | Search bikes by optional filters | `GET /bike/search` |
+| Projection | Pick issue columns to show | `POST /issue/projection` |
+| Join | Tasks for a technician (4 tables) | `GET /technician/tasks?TechnicianID=` |
+| Aggregation with GROUP BY | Bikes per station | `GET /bike/count-per-station` |
+| Aggregation with HAVING | Bikes with issue records | `GET /issue/bike-many-issues` |
+| Nested aggregation | Technicians above average workload | `GET /technician/above-average-workload` |
+| Division | Technicians on every task | `GET /technician/working-on-all-tasks` |
 
-```bash
-docker start oracle-free
+There are 23 routes in total, including list endpoints for each table and `GET /check-db-connection`.
+
+---
+
+## Architecture
+
+```
+public/index.html + scripts.js   →   appController.js   →   appService.js   →   Oracle
+(fetch, renders tables)              (Express routes)        (SQL, connection pool)
 ```
 
-Verify that the container is running:
+- Every query uses **bind variables**. The projection query builds its column list only from a fixed whitelist, since column names cannot be bound.
+- All database access goes through `withOracleDB()`, which takes a connection from the pool and always returns it in `finally`.
+- Oracle error codes are translated into readable messages (duplicate key, missing field, foreign key, child records exist, value too long, bad date).
 
-```bash
-docker ps
+```
+Application/
+├── server.js               Express entry point, serves public/
+├── appController.js        Routes
+├── appService.js           SQL and database logic
+├── utils/envUtil.js        Reads .env
+├── public/                 index.html, scripts.js, styles.css
+├── scripts/sql/db.sql      Schema and sample data
+├── scripts/mac, scripts/win  SSH tunnels and Instant Client setup
+└── remote-start.sh         Start script for the UBC undergrad servers
+Project Deliverables/       Milestone 1–4 PDFs
 ```
 
-### Configure Environment Variables
+---
 
-Update `Application/.env`:
+## Running it
 
-```env
-ORACLE_USER=system
-ORACLE_PASS=Oracle123
-
-ORACLE_HOST=localhost
-ORACLE_PORT=1521
-ORACLE_DBNAME=FREEPDB1
-
-PORT=65535
-```
-
-### Install Dependencies
+Requires **Node.js 18+**. Install dependencies once:
 
 ```bash
 cd Application
 npm install
 ```
 
-### Initialize Database
+The app reads `Application/.env` (not committed). Pick one of the two databases below.
 
-Run:
+### Option A: UBC Oracle (course setup)
 
-```sql
-Application/scripts/sql/db.sql
+Needs a UBC CS undergrad account and [Oracle Instant Client](https://www.oracle.com/database/technologies/instant-client/downloads.html). The UBC server needs Thick mode, which the app turns on when `ORACLE_CLIENT_LIB` is set.
+
+1. Create `Application/.env`:
+
+   ```env
+   ORACLE_USER=ora_YOUR-CWL
+   ORACLE_PASS=aYOUR-STUDENT-NUMBER
+   ORACLE_HOST=dbhost.students.cs.ubc.ca
+   ORACLE_PORT=1522
+   ORACLE_DBNAME=stu
+   PORT=65535
+   ```
+
+2. **Run on your own computer** (through an SSH tunnel):
+   1. Run the Instant Client setup once. It asks for the Instant Client folder and writes `local-start.sh` / `local-start.cmd`, which sets `ORACLE_CLIENT_LIB` for you.
+      - macOS: `sh scripts/mac/instantclient-setup.sh`
+      - Windows: `scripts\win\instantclient-setup.cmd`
+   2. In a separate terminal, open the database tunnel and leave it running. It rewrites `ORACLE_HOST` / `ORACLE_PORT` in `.env` to the local tunnel.
+      - macOS: `sh scripts/mac/db-tunnel.sh`
+      - Windows: `scripts\win\db-tunnel.cmd`
+   3. Start the app with `sh local-start.sh` (or `local-start.cmd`) and open `http://localhost:65535`.
+
+3. **Or run on the UBC undergrad server:** copy the project there, set `TEAM_NUMBER` in `remote-start.sh`, run `./remote-start.sh`, then on your own computer run `scripts/mac/server-tunnel.sh` (or the Windows version) and open the URL it prints.
+
+4. Load the schema and data by running `scripts/sql/db.sql` in SQL\*Plus on the undergrad server (`sqlplus ora_YOUR-CWL@stu`, then `@db.sql`) or in any SQL client connected through the tunnel.
+
+See the [CPSC 304 Node setup guide](https://www.students.cs.ubc.ca/~cs-304/resources/javascript-oracle-resources/node-setup.html) for more detail.
+
+### Option B: Local Oracle in Docker
+
+No Instant Client needed: leave `ORACLE_CLIENT_LIB` unset and the driver uses Thin mode.
+
+```bash
+docker run -d --name oracle-free -p 1521:1521 -e ORACLE_PASSWORD=Oracle123 gvenzl/oracle-free
 ```
 
-using the Oracle SQL Developer VS Code extension before starting the application for the first time.
+```env
+ORACLE_USER=system
+ORACLE_PASS=Oracle123
+ORACLE_HOST=localhost
+ORACLE_PORT=1521
+ORACLE_DBNAME=FREEPDB1
+PORT=65535
+```
 
-### Run the Application
+Run `scripts/sql/db.sql` against the container (for example with the Oracle SQL Developer extension for VS Code), then:
 
 ```bash
 node server.js
 ```
 
-The application should be available at:
-
-```text
-http://localhost:65535
-```
-
-## 📁 What's Inside
-
-```
-Application/
-├── server.js                    # Express entry point
-├── appController.js             # 20+ REST route definitions (390 lines)
-├── appService.js                # Database service layer (~950 lines of SQL logic)
-├── scripts/sql/
-│   └── db.sql                  # Complete schema: 20 tables, constraints, 100+ seed records
-└── public/
-    ├── index.html              # Interactive query UI
-    ├── scripts.js              # Frontend logic
-    └── styles.css              # Responsive design
-```
+Open `http://localhost:65535`.
 
 ---
 
-## 🎓 Real-World Data Skills Demonstrated
+## Known limitations
 
-### Database Design & Architecture
-- ✅ Relational schema design (3NF normalization)
-- ✅ Entity-relationship modeling with complex relationships
-- ✅ Constraint-based data integrity enforcement
-- ✅ OLTP vs. OLAP optimization tradeoffs
+- No authentication or roles; any visitor can call every endpoint, including deletes.
+- Reassigning and completing a task are committed separately rather than in one transaction.
+- Some failed operations still return HTTP 200 with `success: false`.
+- `Bike.Status` is free text (no `CHECK` list).
+- `BikeStation` and `StationAddress` overlap; `Bike` references `BikeStation`.
 
-### SQL & Query Performance
-- ✅ INNER/LEFT/SELF JOINs (multi-table queries)
-- ✅ Aggregation functions (COUNT, AVG, SUM with GROUP BY)
-- ✅ Advanced SQL (nested subqueries, correlated queries, HAVING clauses)
-- ✅ Relational division (advanced SQL pattern)
-- ✅ Date/time arithmetic and calculations
-- ✅ Null handling (NULLS LAST, COALESCE)
-- ✅ Query optimization (efficient aggregation, index-aware patterns)
+## Course deliverables
 
-### Analytics & Metrics
-- ✅ KPI design (business-critical metrics from raw data)
-- ✅ Metrics computation (conditional aggregation, ratio formulas)
-- ✅ Performance benchmarking (individual vs. team averages)
-- ✅ SLA tracking (completion rates, thresholds)
-
-### Backend Engineering
-- ✅ Parameterized query construction (injection protection)
-- ✅ Connection pooling (resource management under load)
-- ✅ Error handling (graceful failure, descriptive messages)
-- ✅ API design for data consumption (JSON, metadata, structure)
-
----
-
-## 📊 Project Statistics
-
-```
-┌─────────────────────────────────────────┐
-│            PROJECT STATISTICS           │
-├─────────────────────────────────────────┤
-│ 20 database tables (3NF normalized)     │
-│ 20+ REST API endpoints                  │
-│ 7 analytical SQL queries                │
-│ 4 KPI metrics                           │
-│ 100+ seed records                       │
-│ ~950 lines of query logic               │
-│ 390 lines of API definitions            │
-│ Bind variables + column whitelisting    │
-└─────────────────────────────────────────┘
-```
-
----
-
-## 🎯 Project Summary
-
-This system demonstrates end-to-end data engineering: designing normalized relational databases, writing analytical SQL queries, building REST APIs for data exposure, and computing business-critical metrics. The design separates operational transactions (OLTP) from analytical queries (OLAP), following patterns used in real-world data systems.
-
-**Key Achievements:**
-- Built a 20-table 3NF normalized schema with referential integrity enforcement
-- Implemented 7 analytical SQL queries covering advanced patterns (joins, aggregations, relational division)
-- Created REST API layer with parameterized queries, connection pooling, and error handling
-- Computed 4 KPIs that support operational decision-making
-
----
-
-**Built to demonstrate relational database design, SQL analytics, and data engineering fundamentals.**
+Milestone reports (proposal and ER diagram, relational schema and normalization, check-in, implementation) are in [`Project Deliverables/`](Project%20Deliverables/).

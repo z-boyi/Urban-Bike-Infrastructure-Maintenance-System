@@ -3,6 +3,25 @@ const loadEnvFile = require('./utils/envUtil');
 
 const envVariables = loadEnvFile('./.env');
 
+// Thick mode (Oracle Instant Client) is needed for the UBC Oracle server (dbhost.students.cs.ubc.ca).
+// Set ORACLE_CLIENT_LIB to the Instant Client folder (macOS/Windows), or to "system" when the libraries
+// are already on the library path (Linux / UBC undergrad servers). Leave it unset to use Thin mode,
+// which works with a local Oracle Free Docker container.
+const oracleClientLib = process.env.ORACLE_CLIENT_LIB || envVariables.ORACLE_CLIENT_LIB;
+if (oracleClientLib) {
+    const useSystemPath = oracleClientLib === 'system' || process.platform === 'linux';
+    try {
+        oracledb.initOracleClient(useSystemPath ? {} : { libDir: oracleClientLib });
+        console.log('Oracle client: Thick mode');
+    } catch (err) {
+        console.error('Could not load Oracle Instant Client from ORACLE_CLIENT_LIB=' + oracleClientLib);
+        console.error(err.message);
+        process.exit(1);
+    }
+} else {
+    console.log('Oracle client: Thin mode');
+}
+
 // Database configuration setup. Ensure your .env file has the required database credentials.
 const dbConfig = {
     user: envVariables.ORACLE_USER,

@@ -15,6 +15,7 @@ echo 'cd "$(dirname "$0")"'
 echo
 echo "# Configure the oracle instant client env variable"
 echo "export DYLD_LIBRARY_PATH=$oraclePath:\$DYLD_LIBRARY_PATH"
+echo "export ORACLE_CLIENT_LIB=\"$oraclePath\""
 echo
 echo "# Start Node application"
 echo "exec node server.js"

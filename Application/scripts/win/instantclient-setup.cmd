@@ -12,6 +12,7 @@ echo cd %%~dp0
 echo.
 echo :: Configure the oracle instant client env variable
 echo set PATH=%%PATH%%;"%oraclePath%"
+echo set "ORACLE_CLIENT_LIB=%oraclePath%"
 echo.
 echo :: Start Node application
 echo node server.js
